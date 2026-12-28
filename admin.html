@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Jemal Admin</title>
+<style>
+  body { font-family: sans-serif; max-width: 480px; margin: auto; padding: 16px; }
+  input, button { font-size: 16px; padding: 12px; margin: 4px 0; }
+  input { width: 100%; box-sizing: border-box; }
+  .order { border: 1px solid gray; border-radius: 10px; padding: 12px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<h2>የሚጠብቁ ክፍያዎች</h2>
+<p>ከማጽደቅህ በፊት የቴሌብር SMS ላይ የግብይት ቁጥሩ እና 20 ብር መግባቱን አረጋግጥ።</p>
+<input id="key" type="password" placeholder="Admin key">
+<button id="load">አሳይ</button>
+<p id="info"></p>
+<div id="list"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+
+async function call(method, body) {
+  const r = await fetch("/api/payment/review", {
+    method,
+    headers: { "Content-Type": "application/json", "x-admin-key": $("key").value },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.message);
+  return data;
+}
+
+async function load() {
+  $("list").textContent = "";
+  try {
+    const { orders } = await call("GET");
+    $("info").textContent = orders.length ? "" : "የሚጠብቅ ክፍያ የለም";
+    for (const o of orders) {
+      const box = document.createElement("div");
+      box.className = "order";
+      const title = document.createElement("p");
+      title.textContent = o.id + " — " + new Date(o.createdAt).toLocaleString();
+      box.append(title);
+      for (const [action, label] of [["approve", "✅ አጽድቅ"], ["reject", "❌ ውድቅ አድርግ"]]) {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.onclick = async () => {
+          if (!confirm(label + " " + o.id + "?")) return;
+          try { await call("POST", { orderId: o.id, action }); await load(); }
+          catch (e) { $("info").textContent = e.message; }
+        };
+        box.append(b, " ");
+      }
+      $("list").append(box);
+    }
+  } catch (e) {
+    $("info").textContent = e.message;
+  }
+}
+$("load").onclick = load;
+</script>
+</body>
+</html>
